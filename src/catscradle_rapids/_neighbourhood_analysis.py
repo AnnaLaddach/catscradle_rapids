@@ -60,7 +60,10 @@ def compute_nbhd_by_ct_matrix(adata,spatial_key, cell_type_key = "leiden"):
         a pandas dataframe where neighbourhoods are rows and cell types are columns. 
     """
     spatial_graph = scipy.sparse.csr_matrix.tocoo(adata.obsp[spatial_key])
-    nbhd_by_ct_matrix = pd.crosstab(adata.obs_names[spatial_graph.coords[0]],adata.obs[cell_type_key][spatial_graph.coords[1]])
+    nbhd_by_ct_matrix = pd.crosstab(adata.obs_names[spatial_graph.coords[0]],adata.obs[cell_type_key].iloc[spatial_graph.coords[1]])
+    missing = adata.obs_names[~adata.obs_names.isin(nbhd_by_ct_matrix.index)] 
+    rows_to_add = pd.DataFrame(0, index=missing, columns=nbhd_by_ct_matrix.columns) 
+    nbhd_by_ct_matrix = pd.concat([nbhd_by_ct_matrix,rows_to_add])
     nbhd_by_ct_matrix = nbhd_by_ct_matrix.loc[adata.obs_names,:]
     return(nbhd_by_ct_matrix)
 
@@ -91,7 +94,7 @@ def compute_cell_types_per_cell_type_matrix(nbhd_by_ct_matrix,cell_types,
     of each type. 
     """
     nbhd_by_ct_matrix["CT"] = cell_types
-    cell_types_per_cell_type_matrix = nbhd_by_ct_matrix.groupby('CT').sum()
+    cell_types_per_cell_type_matrix = nbhd_by_ct_matrix.groupby('CT', observed = False).sum()
     if normalise:
         cell_types_per_cell_type_matrix = cell_types_per_cell_type_matrix.div(cell_types_per_cell_type_matrix.sum(axis=1), axis=0)
     return(cell_types_per_cell_type_matrix)
@@ -125,9 +128,8 @@ def compute_neighbour_enrichment(adata, spatial_key, cell_type_key = "leiden"):
     cell_type_matrix_numbers = compute_cell_types_per_cell_type_matrix(nbhd_by_ct_matrix, cell_types, False) 
     ct_edges = cell_type_matrix_numbers.sum(axis=1)
     cell_types_names = cell_type_matrix_numbers.columns
-    results = pd.DataFrame(0, index=cell_types_names, columns=cell_types_names)
-    results.columns = cell_types_names 
-    results.rows = cell_types_names 
+    results = pd.DataFrame(0.00, index=cell_types_names, columns=cell_types_names)
+
     for ct1 in cell_types_names:
         for ct2 in cell_types_names:
             N = ct_edges[ct1]
@@ -185,8 +187,115 @@ def cell_types_per_cell_type_graph(cell_types_per_cell_type_matrix,
     graph.es["weight"] = edge_weighting * np.array(graph.es["weight"]) 
     fig, ax = plt.subplots()
     if isinstance(colors, pd.DataFrame):
-        graph.vs["color"] = colors.loc[graph.vs["name"],"color"]
+        graph.vs["color"] = colors.loc[graph.vs["name"],"color"].values
         igraph.plot(graph, layout = graph.coords, vertex_label =  graph.vs["name"], vertex_color = graph.vs["color"], edge_width = graph.es["weight"], edge_curved = edge_curved, arrow_size = arrow_size, arrow_width = arrow_width, target = ax)
     else:
-        igraph.plot(graph, layout = graph.coords, vertex_label =  graph.vs["name"], edge_curved = edge_curved, arrow_size = arrow_size, arrow_width = arrow_width, target = ax)
+        igraph.plot(graph, layout = graph.coords, vertex_label =  graph.vs["name"],edge_width = graph.es["weight"], edge_curved = edge_curved, arrow_size = arrow_size, arrow_width = arrow_width, target = ax)
     return(graph,fig)
+
+def l2fc_graph(cell_types_per_cell_type_matrix_condition,cell_types_per_cell_type_matrix_reference,
+               graph_reference, self_edges=False, min_weight=0, edge_weighting=20,edge_curved=0.2, arrow_size=4, arrow_width=4):
+
+    """ Function to plot CatsCradle graph with edges weighted according to frequency of interaction given by the matrix 
+    cell_types_per_cell_type_matrix_condition, but coloured according log2FC over a reference cellTypesPerCellTypeMatrix, and laid out 
+    according to a reference graph-based representation.  
+    
+    Parameters
+    ----------
+    cell_types_per_cell_type_matrix_condition :  pandas.DataFrame
+        A pandas dataframe as found by compute_cell_types_per_cell_type_matrix for the 
+        condition of interest. 
+    cell_types_per_cell_type_matrix_reference :  pandas.DataFrame
+        A pandas dataframe as found by compute_cell_types_per_cell_type_matrix for the 
+        reference data.
+    graph_reference : igraph.Graph
+        A graph-based representation of the reference data as computed by cell_types_per_cell_type_graph.
+    self_edges : bool
+        Whether to depict self-edges, defaults to False
+    min_weight : float
+        Allows one to exclude edges of low weight.
+        Defaults to 0, thus including all edges.
+    edge_weighting : float | int
+        A parameter used to thicken the edges
+        in the display.  Defaults to 20.
+    edge_curved : float | int
+        A parameter to set curvature of the edges.
+        Defaults to 0.2
+    arrow_size : float | int
+        A parameter to set arrow size. Defaults to 4.
+    arrow_width : float | int
+        A parameter to set arrow width. Defaults to 4.
+    
+    Returns
+    -------
+    graph, fig
+    """
+    diff = (cell_types_per_cell_type_matrix_condition + 1e-6)/(cell_types_per_cell_type_matrix_reference + 1e-6)
+    diff = np.log2(diff)
+    diff[diff > 2] = 2
+    diff[diff < -2] = -2
+    mat = cell_types_per_cell_type_matrix_condition.copy() 
+    mat[mat < min_weight] = 0
+    graph = igraph.Graph.Weighted_Adjacency(mat, mode='directed',loops=self_edges)
+    graph.coords = graph_reference.coords
+    graph.es["weight"] = edge_weighting * np.array(graph.es["weight"]) 
+    graph.es['lfc'] = 0
+    cell_types = cell_types_per_cell_type_matrix_reference.columns
+    for ct1 in cell_types:
+        for ct2 in cell_types:
+            if ct1 == ct2 and not self_edges:
+                continue
+            if mat.loc[ct1,ct2] > 0:
+                graph.es[graph.get_eid(ct1, ct2)]['lfc'] = diff.loc[ct1,ct2]
+    cmap = mpl.colormaps.get_cmap('coolwarm')
+    graph.es["color"] = [cmap(lfc) for lfc in graph.es['lfc']]
+    fig, ax = plt.subplots()
+    igraph.plot(graph, layout = graph.coords, vertex_label =  graph.vs["name"], vertex_color = "grey",edge_width = graph.es["weight"], edge_curved = edge_curved, arrow_size = arrow_size, arrow_width = arrow_width, target = ax)
+    return(graph,fig)
+
+def compute_nbhd_expression(adata,spatial_key = "spatial_connectivities", cell_type_key = "leiden", niche_key = "niche"): 
+    """This function calculates the:
+        - average expression per cell type in a niche.
+        - average expression per neighbourhood of that cell type (excluding cells of that type).
+        - log2(FC) between expression in a cell type within a niche and its neighbourhood.
+
+    Parameters
+    ----------
+    adata : anndata 
+        anndata object with spatial connectivities in adata.obsp[spatial_key],
+        and cell type information in adata.obsp[cell_type_key]
+    spatial_key : str
+        key where spatial connectivities are stored in adata.obsp. Defaults to spatial_connectivities.
+    cell_type_key : str
+        key where cell type information is stored in adata.obs. Defaults to "leiden".
+    niche_key : str
+        key where niche information is stored in adata.obs. Defaults to "niche".
+    
+    Returns
+    -------
+    Tuple:
+        Each item in the tuple is a dictionary where keys are cell types and values are matrices containing:
+        - average expression per cell type in a niche.
+        - average expression per neighbourhood of that cell type (excluding cells of that type).
+        - log2(FC) between expression in a cell type within a niche and its neighbourhood.
+    """
+    mat = adata.X.copy()
+    spatial_graph = scipy.sparse.csr_matrix.tocoo(adata.obsp[spatial_key])
+    
+    cell_type_expression = {}
+    nbhd_expression = {}
+    lfc = {}
+    for cell_type in set(adata.obs[cell_type_key]):
+        results_cells = {}
+        results_niches = {}
+        celltype_cells = adata.obs_names[(adata.obs[cell_type_key] == cell_type)]
+        for niche in set(adata.obs[niche_key]):
+            cells = adata.obs_names[(adata.obs[niche_key] == niche) & (adata.obs[cell_type_key] == cell_type) ]
+            neighbours = adata.obs_names[spatial_graph.row[adata.obs_names[spatial_graph.col].isin(cells)]]
+            neighbours = neighbours[~neighbours.isin(celltype_cells)]
+            results_cells[niche] = mat[adata.obs_names.isin(cells),:].mean(axis = 0).get()[0,:]
+            results_niches[niche] = mat[adata.obs_names.isin(neighbours),:].mean(axis = 0).get()[0,:]
+        cell_type_expression[cell_type] = pd.DataFrame.from_dict(results_cells, orient = "index")
+        nbhd_expression[cell_type] = pd.DataFrame.from_dict(results_niches, orient = "index")
+        lfc[cell_type] = np.log2(cell_type_expression[cell_type]/nbhd_expression[cell_type]) 
+    return(cell_type_expression,nbhd_expression,lfc)

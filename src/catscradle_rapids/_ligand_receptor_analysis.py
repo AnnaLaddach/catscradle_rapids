@@ -32,6 +32,7 @@ def get_ligand_receptor_pairs_in_panel(adata, lrn):
     lrn = lrn.loc[lrn.ligand.isin(adata.var_names) & lrn.receptor.isin(adata.var_names),:]
     lrn.ligand = lrn.ligand.replace("_","-")
     lrn.receptor = lrn.receptor.replace("_","-")
+    lrn = lrn.drop_duplicates()
     return(lrn)
 
 
@@ -131,8 +132,8 @@ def perform_ligand_receptor_analysis(adata, lrn,
     
     #summarise cluster pairs for the spatial graph and ligand receptor pairs in the LRN
     interactions_on_edges_meta_data  = pd.DataFrame({"sender_cell":list(adata.obs_names[spatial_graph.coords[0]]),"receiver_cell":list(adata.obs_names[spatial_graph.coords[1]]),"sender_cluster":list(
-    cell_types[spatial_graph.coords[0]]), "receiver_cluster":list(
-    cell_types[spatial_graph.coords[1]].values)})
+    cell_types.iloc[spatial_graph.coords[0]]), "receiver_cluster":list(
+    cell_types.iloc[spatial_graph.coords[1]].values)})
     cluster_pair_names = interactions_on_edges_meta_data.sender_cluster + "_" + interactions_on_edges_meta_data.receiver_cluster 
     lig_rec_names = lrn.ligand + "_" + lrn.receptor
     lig_rec_names.index = range(len(lig_rec_names))
@@ -164,7 +165,7 @@ def perform_ligand_receptor_analysis(adata, lrn,
     mat_coo = cupyx.scipy.sparse.coo_matrix(mat)
     
     mat_anno = pd.DataFrame({"cluster":list(
-cell_types[cupy.asnumpy(mat_coo.row)]),"gene":list(gene_names[cupy.asnumpy(mat_coo.col)])})
+cell_types.iloc[cupy.asnumpy(mat_coo.row)]),"gene":list(gene_names[cupy.asnumpy(mat_coo.col)])})
     cluster_matrix = pd.crosstab(mat_anno.cluster,mat_anno.gene)
     
     #calculate stats
@@ -181,8 +182,11 @@ cell_types[cupy.asnumpy(mat_coo.row)]),"gene":list(gene_names[cupy.asnumpy(mat_c
                 p_g1 = cluster_matrix.loc[cts[0],genes[0]]/cluster_totals.loc[cts[0],"nCells"]
                 p_g2 = cluster_matrix.loc[cts[1],genes[1]]/cluster_totals.loc[cts[1],"nCells"]
             else:
-                p_g1 = cluster_matrix.loc[cts[0],genes[0]]/total_cells
-                p_g2 = cluster_matrix.loc[cts[1],genes[1]]/total_cells
+                p_g1 = gene_totals[0,gene_names == genes[0]]/total_cells
+                p_g2 = gene_totals[0,gene_names == genes[1]]/total_cells
+            if isinstance(p_g1,cupy.ndarray):
+                p_g1 = p_g1.get()
+                p_g2 = p_g2.get()
             pvalues.loc[ct_pair,gene_pair] = scipy.stats.binomtest(k=n_edges_pos, n=total_edges.loc[ct_pair,"cluster_pair"], p=p_g1*p_g2, alternative='greater').pvalue
             
     return({"interactions_on_edges":interactions_on_edges,
@@ -232,6 +236,7 @@ def make_lr_interaction_heatmap(ligand_receptor_results,
     clusters[["sender","receiver"]] =clusters.clusters.str.split("_",n = 1, expand = True)
     if len(sender_clusters) > 0:
         pvalues = pvalues.loc[clusters.sender.isin(sender_clusters).values,:]
+        clusters = clusters.loc[clusters.sender.isin(sender_clusters).values,:]
     if len(receiver_clusters) > 0:
         pvalues = pvalues.loc[clusters.receiver.isin(receiver_clusters).values,:]
     pvalues_mod = pvalues.copy()
@@ -253,9 +258,10 @@ def make_lr_interaction_heatmap(ligand_receptor_results,
     
     if isinstance(colors, pd.DataFrame):
         p = sns.clustermap(neglog10_pvalues_mod,cmap = cmap,  mask=neglog10_pvalues.isnull(),\
-                           row_colors = [colors.loc[clusters.sender,"color"].values,colors.loc[clusters.receiver,"color"].values])
+                           row_colors = [colors.loc[clusters.sender,"color"].values,colors.loc[clusters.receiver,"color"].values],
+                          yticklabels=True, xticklabels = True)
     else:
-        p = sns.clustermap(neglog10_pvalues_mod,cmap = cmap,  mask=neglog10_pvalues.isnull())   
+        p = sns.clustermap(neglog10_pvalues_mod,cmap = cmap,  mask=neglog10_pvalues.isnull(), yticklabels=True, xticklabels = True)   
     return(p)
 
 
@@ -300,9 +306,9 @@ def make_summed_lr_interaction_heatmap(ligand_receptor_results, plot_type, color
     if isinstance(colors, pd.DataFrame):
         p = sns.clustermap(summed_interactions_by_cluster,cmap = cmap, \
                            row_colors = colors.loc[summed_interactions_by_cluster.index,"color"].values,\
-                           col_colors = colors.loc[summed_interactions_by_cluster.columns,"color"].values)
+                           col_colors = colors.loc[summed_interactions_by_cluster.columns,"color"].values, yticklabels=True, xticklabels = True)
     else:
-        p = sns.clustermap(summed_interactions_by_cluster,cmap = cmap)
+        p = sns.clustermap(summed_interactions_by_cluster,cmap = cmap,yticklabels=True, xticklabels = True)
     return(p)
 
 def format_data(data, name): 
@@ -344,7 +350,7 @@ def convert_to_long(ligand_receptor_results):
     results_long[["sender","receiver"]] =results_long.cluster_pair.str.split("_",n = 1, expand = True)
     pvals = results_long["pvalue"][~results_long["pvalue"].isnull()]
     results_long["fdr"] = np.nan
-    results_long["fdr"][~results_long["pvalue"].isnull()] = scipy.stats.false_discovery_control(pvals.values)
+    results_long.loc[~results_long["pvalue"].isnull(),'fdr'] = scipy.stats.false_discovery_control(pvals.values)
     results_long["neglog10_pvalue"] = -np.log10(results_long["pvalue"] + 0.001)
     return(results_long)
 
