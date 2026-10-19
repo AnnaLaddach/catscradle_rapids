@@ -45,7 +45,7 @@ Homepage = "https://github.com/AnnaLaddach/catscradle_rapids"
 "Bug Tracker" = "https://github.com/AnnaLaddach/catscradle_rapids/issues"
 Documentation = "https://github.com/AnnaLaddach/catscradle_rapids/blob/main/README.md"
 # Note: update this url when you have published your package to pypi. (or delete it)
-Download = "https://pypi.org/project/catscradle_rapids/#files"
+#Download = "https://pypi.org/project/catscradle_rapids/#files"
 
 [dependency-groups]
 dev = [
