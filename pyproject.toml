@@ -34,7 +34,12 @@ classifiers = [
     "Programming Language :: Python :: 3 :: Only",
 ]
 
-keywords = ["spatial transcriptomics","ligand-receptor","niche", "neighbourhood enrichment"]
+keywords = [
+    "spatial transcriptomics",
+    "ligand-receptor",
+    "niche",
+    "neighbourhood enrichment",
+]
 
 dependencies = [
     "pandas>=2.3.3",
@@ -48,27 +53,19 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Generic RAPIDS SingleCell installation
-rapids = [
-    "rapids-singlecell>=0.16.0",
-]
-
-# CUDA-specific installations
 rapids-cu12 = [
-    "rapids-singlecell-cu12>=0.16.0",
-    "cupy-cuda12x>=13.6.0",
+    "rapids-singlecell-cu12[rapids]>=0.16.0",
 ]
 
 rapids-cu13 = [
-    "rapids-singlecell-cu13>=0.16.0",
-    "cupy-cuda13x>=13.6.0",
+    "rapids-singlecell-cu13[rapids]>=0.16.0",
 ]
+
 [project.urls]
 Homepage = "https://github.com/AnnaLaddach/catscradle_rapids"
 "Source Code" = "https://github.com/AnnaLaddach/catscradle_rapids"
 "Bug Tracker" = "https://github.com/AnnaLaddach/catscradle_rapids/issues"
 Documentation = "https://github.com/AnnaLaddach/catscradle_rapids/blob/main/README.md"
-# Note: update this url when you have published your package to pypi. (or delete it)
 Download = "https://pypi.org/project/catscradle_rapids/#files"
 
 [dependency-groups]
@@ -88,62 +85,22 @@ docs = [
 ]
 
 build = [
-    "pip-audit",
     "twine",
 ]
 
+audit = [
+    "pip-audit",
+]
 
-################################################################################
-# Tool Configuration
-################################################################################
-
-# Hatch is building your package's wheel and sdist
-# This tells hatch to only include Python packages (i.e., folders with __init__.py) in the build.
-# read more about package building, here:
-# https://www.pyopensci.org/python-package-guide/package-structure-code/python-package-distribution-files-sdist-wheel.html
 [tool.hatch.build]
 only-packages = true
 
-# This tells Hatch to build the package from the src/ directory.
-# Read more about src layouts here: https://www.pyopensci.org/python-package-guide/package-structure-code/python-package-structure.html
 [tool.hatch.build.targets.wheel]
 packages = ["src/catscradle_rapids"]
 
-
-
-######## Configure pytest for your test suite ########
-#[tool.pytest.ini_options]
-#testpaths = ["tests"] # Tells pytest what directory tests are in
-#markers = ["raises"] # Tells pytest to not raise a warning if you use @pytest.mark.raises
-
-[tool.coverage.paths]
-source = [
-    "src/catscradle_rapids",
-    "*/site-packages/catscradle_rapids",
-]
-
-[tool.coverage.run]
-# Ensures code coverage is measured for branches (conditional statements with different outcomes) in your code.
-branch = true
-parallel = true
-
-[tool.coverage.report]
-# This configures the output test coverage report
-exclude_lines = ["pragma: no cover"]
-precision = 2
-
-
-# Use UV to create Hatch environments
 [tool.hatch.envs.default]
 installer = "uv"
 
-################################################################################
-# Hatch Environments
-################################################################################
-
-#--------------- Build and check your package ---------------#
-
-# Build and check package
 [tool.hatch.envs.build]
 description = "Build and check the package."
 dependency-groups = ["build"]
@@ -155,7 +112,6 @@ check = [
     "twine check dist/*",
 ]
 
-# Documentation
 [tool.hatch.envs.docs]
 description = "Build or serve the documentation."
 python = "3.13"
@@ -170,10 +126,9 @@ serve = [
     "sphinx-autobuild docs --watch src/catscradle_rapids {args:-b html docs/_build/serve}"
 ]
 
-# Security audit
 [tool.hatch.envs.audit]
 description = "Check dependencies for security vulnerabilities."
-dependency-groups = ["build"]
+dependency-groups = ["audit"]
 
 [tool.hatch.envs.audit.scripts]
 check = ["pip-audit"]
