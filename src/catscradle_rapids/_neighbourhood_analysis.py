@@ -253,7 +253,7 @@ def l2fc_graph(cell_types_per_cell_type_matrix_condition,cell_types_per_cell_typ
     igraph.plot(graph, layout = graph.coords, vertex_label =  graph.vs["name"], vertex_color = "grey",edge_width = graph.es["weight"], edge_curved = edge_curved, arrow_size = arrow_size, arrow_width = arrow_width, target = ax)
     return(graph,fig)
 
-def compute_nbhd_expression(adata,spatial_key = "spatial_connectivities", cell_type_key = "leiden", niche_key = "niche"): 
+def compute_nbhd_expression(adata,spatial_key = "spatial_connectivities", cell_type_key = "leiden", niche_key = "niche", cell_types = []): 
     """This function calculates the:
         - average expression per cell type in a niche.
         - average expression per neighbourhood of that cell type (excluding cells of that type).
@@ -270,6 +270,9 @@ def compute_nbhd_expression(adata,spatial_key = "spatial_connectivities", cell_t
         key where cell type information is stored in adata.obs. Defaults to "leiden".
     niche_key : str
         key where niche information is stored in adata.obs. Defaults to "niche".
+    cell_types: list
+        list of cell types to perform calculations for. Defaults to [], in which case the calculations are performed
+        for all cell types.
     
     Returns
     -------
@@ -277,25 +280,30 @@ def compute_nbhd_expression(adata,spatial_key = "spatial_connectivities", cell_t
         Each item in the tuple is a dictionary where keys are cell types and values are matrices containing:
         - average expression per cell type in a niche.
         - average expression per neighbourhood of that cell type (excluding cells of that type).
-        - log2(FC) between expression in a cell type within a niche and its neighbourhood.
+        - log2(FC) between expression (+0.001) in a cell type within a niche and its neighbourhood.
     """
-    mat = adata.X.copy()
+    mat = adata.raw.X.copy()
     spatial_graph = scipy.sparse.csr_matrix.tocoo(adata.obsp[spatial_key])
     
     cell_type_expression = {}
     nbhd_expression = {}
     lfc = {}
-    for cell_type in set(adata.obs[cell_type_key]):
+    if (len(cell_types) == 0):
+        cell_types = set(adata.obs[cell_type_key])
+    for cell_type in cell_types:
         results_cells = {}
         results_niches = {}
         celltype_cells = adata.obs_names[(adata.obs[cell_type_key] == cell_type)]
-        for niche in set(adata.obs[niche_key]):
+        for niche in adata.obs[niche_key].cat.categories:
             cells = adata.obs_names[(adata.obs[niche_key] == niche) & (adata.obs[cell_type_key] == cell_type) ]
-            neighbours = adata.obs_names[spatial_graph.row[adata.obs_names[spatial_graph.col].isin(cells)]]
-            neighbours = neighbours[~neighbours.isin(celltype_cells)]
-            results_cells[niche] = mat[adata.obs_names.isin(cells),:].mean(axis = 0).get()[0,:]
-            results_niches[niche] = mat[adata.obs_names.isin(neighbours),:].mean(axis = 0).get()[0,:]
-        cell_type_expression[cell_type] = pd.DataFrame.from_dict(results_cells, orient = "index")
-        nbhd_expression[cell_type] = pd.DataFrame.from_dict(results_niches, orient = "index")
-        lfc[cell_type] = np.log2(cell_type_expression[cell_type]/nbhd_expression[cell_type]) 
+            if len(cells) > 0:
+                neighbours = adata.obs_names[spatial_graph.row[adata.obs_names[spatial_graph.col].isin(cells)]]
+                neighbours = neighbours[~neighbours.isin(celltype_cells)]
+                results_cells[niche] = np.ravel(mat[adata.obs_names.isin(cells),:].mean(axis = 0))
+                results_niches[niche] = np.ravel(mat[adata.obs_names.isin(neighbours),:].mean(axis = 0))
+        cell_type_expression[cell_type] = pd.DataFrame.from_dict(results_cells, orient = "index", columns = adata.raw.var_names.values)
+        nbhd_expression[cell_type] = pd.DataFrame.from_dict(results_niches, orient = "index", columns = adata.raw.var_names.values)
+        lfc[cell_type] = np.log2((cell_type_expression[cell_type] + 0.001)/(nbhd_expression[cell_type] + 0.001)) 
     return(cell_type_expression,nbhd_expression,lfc)
+
+

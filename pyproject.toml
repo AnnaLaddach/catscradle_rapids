@@ -16,8 +16,7 @@ name = "catscradle_rapids"
 version = "0.1.0"
 
 description = """
-A tool for neighbourhood enrichment, detection of spatial niches and spatial ligand
-receptor analysis.
+A tool for neighbourhood enrichment, detection of spatial niches and spatial ligand-receptor analysis.
 """
 authors = [
     { name = "Anna Laddach", email = "annaladdach@gmail.com" },
@@ -28,16 +27,29 @@ requires-python = ">= 3.11" # Adjust based on the minimum version of Python that
 readme = {"file" = "README.md", "content-type" = "text/markdown"}
 # Please consult https://pypi.org/classifiers/ for a full list.
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3 :: Only",
 ]
 # TODO: add keywords
-keywords = []
+keywords = ["spatial transcriptomics","ligand-receptor","niche", "neighbourhood enrichment"]
 # TODO: add dependencies
-dependencies = []
+dependencies = [ "pandas>=2.3.3", 
+		 "matplotlib>=3.11.1", 
+		 "numpy>=2.2.6", 
+		 "cupy>=13.6.0", 
+		 "igraph>=1.0.0", 
+		 "scipy>=1.16.3", 
+		 "scikit-learn>=1.9.0", 
+		 "seaborn>=0.13.2", 
+		 "plotnine>=0.15.7"]
+		 
+[project.optional-dependencies]
+rapids = ["rapids-singlecell>=0.16.0"]
+rapids-cu12 = ["rapids-singlecell-cu12>=0.16.0"]
+rapids-cu13 = ["rapids-singlecell-cu13>=0.16.0"]
 
 [project.urls]
 Homepage = "https://github.com/AnnaLaddach/catscradle_rapids"
@@ -45,7 +57,7 @@ Homepage = "https://github.com/AnnaLaddach/catscradle_rapids"
 "Bug Tracker" = "https://github.com/AnnaLaddach/catscradle_rapids/issues"
 Documentation = "https://github.com/AnnaLaddach/catscradle_rapids/blob/main/README.md"
 # Note: update this url when you have published your package to pypi. (or delete it)
-#Download = "https://pypi.org/project/catscradle_rapids/#files"
+Download = "https://pypi.org/project/catscradle_rapids/#files"
 
 [dependency-groups]
 dev = [
@@ -67,10 +79,10 @@ build = [
     "pip-audit",
     "twine",
 ]
-tests = [
-    "pytest",
-    "pytest-cov",
-]
+#tests = [
+#    "pytest",
+#    "pytest-cov",
+#]
 
 
 ################################################################################
@@ -92,9 +104,9 @@ packages = ["src/catscradle_rapids"]
 
 
 ######## Configure pytest for your test suite ########
-[tool.pytest.ini_options]
-testpaths = ["tests"] # Tells pytest what directory tests are in
-markers = ["raises"] # Tells pytest to not raise a warning if you use @pytest.mark.raises
+#[tool.pytest.ini_options]
+#testpaths = ["tests"] # Tells pytest what directory tests are in
+#markers = ["raises"] # Tells pytest to not raise a warning if you use @pytest.mark.raises
 
 [tool.coverage.paths]
 source = [

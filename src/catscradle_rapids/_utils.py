@@ -1,6 +1,7 @@
 import pandas as pd
 import cupyx
 import scipy
+from sklearn.preprocessing import StandardScaler
 import rapids_singlecell as rsc
 from plotnine import *
 
@@ -49,7 +50,7 @@ def get_binarised_matrix(adata, layer = "counts", cutoff = 0):
     mat.data[mat.data > cutoff] = 1
     return(mat)
 
-def make_dotplot_cupy(adata, features, category_key = "leiden", raw = True):
+def make_dotplot_cupy(adata, features, category_key = "leiden", raw = True, scale = False):
     """This function makes a dot plot where the dots are sized according
     to the percentage of cells of a category that possess a feature and are
     coloured according to the average expression/presence of that feature 
@@ -62,13 +63,16 @@ def make_dotplot_cupy(adata, features, category_key = "leiden", raw = True):
         List of features to plot.
     category_key : str
         key where category information is stored in adata.obs.
+    raw : boolean
+        use feature "expression" values in adata.raw.X (default True)
+    scale: boolean
+        standard scale mean gene expression values across samples
     
     Returns
     -------
     ggplot object
         dot plot
     """
-    adata = adata.copy()
     if raw:     
         mat = adata.raw[:,features].X.copy()
     else:
@@ -83,6 +87,10 @@ def make_dotplot_cupy(adata, features, category_key = "leiden", raw = True):
         percent = mat[adata.obs[category_key] == category,:] > 0
         percents[category] = percent.sum(axis = 0)/percent.shape[0]
     means = pd.DataFrame.from_dict(means, orient = "index")
+    if scale:
+        sc = StandardScaler()
+        scaled = sc.fit_transform(means)
+        means = pd.DataFrame(scaled, columns=means.columns, index = means.index)
     percents = pd.DataFrame.from_dict(percents, orient = "index")
     means.columns = features
     percents.columns = features
