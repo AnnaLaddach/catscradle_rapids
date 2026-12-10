@@ -33,24 +33,36 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3 :: Only",
 ]
-# TODO: add keywords
-keywords = ["spatial transcriptomics","ligand-receptor","niche", "neighbourhood enrichment"]
-# TODO: add dependencies
-dependencies = [ "pandas>=2.3.3", 
-		 "matplotlib>=3.11.1", 
-		 "numpy>=2.2.6", 
-		 "cupy>=13.6.0", 
-		 "igraph>=1.0.0", 
-		 "scipy>=1.16.3", 
-		 "scikit-learn>=1.9.0", 
-		 "seaborn>=0.13.2", 
-		 "plotnine>=0.15.7"]
-		 
-[project.optional-dependencies]
-rapids = ["rapids-singlecell>=0.16.0"]
-rapids-cu12 = ["rapids-singlecell-cu12>=0.16.0"]
-rapids-cu13 = ["rapids-singlecell-cu13>=0.16.0"]
 
+keywords = ["spatial transcriptomics","ligand-receptor","niche", "neighbourhood enrichment"]
+
+dependencies = [
+    "pandas>=2.3.3",
+    "matplotlib>=3.11.1",
+    "numpy>=2.2.6",
+    "igraph>=1.0.0",
+    "scipy>=1.16.3",
+    "scikit-learn>=1.9.0",
+    "seaborn>=0.13.2",
+    "plotnine>=0.15.7",
+]
+
+[project.optional-dependencies]
+# Generic RAPIDS SingleCell installation
+rapids = [
+    "rapids-singlecell>=0.16.0",
+]
+
+# CUDA-specific installations
+rapids-cu12 = [
+    "rapids-singlecell-cu12>=0.16.0",
+    "cupy-cuda12x>=13.6.0",
+]
+
+rapids-cu13 = [
+    "rapids-singlecell-cu13>=0.16.0",
+    "cupy-cuda13x>=13.6.0",
+]
 [project.urls]
 Homepage = "https://github.com/AnnaLaddach/catscradle_rapids"
 "Source Code" = "https://github.com/AnnaLaddach/catscradle_rapids"
@@ -168,17 +180,20 @@ run = "pytest {args:--cov=catscradle_rapids --cov-report=term-missing --cov-repo
 # This sets up a hatch environment with associated dependencies that need to be installed
 [tool.hatch.envs.docs]
 description = """Build or serve the documentation."""
-# Install optional dependency test for docs
+python = "3.13"
+skip-install = true
+
 dependency-groups = [
     "docs",
 ]
 
-# This table contains the scripts that you can use to build and serve your docs
-# hatch run docs:build will build your documentation
-# hatch run docs:serve will serve them 'live' on your computer locally
 [tool.hatch.envs.docs.scripts]
-build = ["sphinx-build {args:-W -b html docs docs/_build}"]
-serve = ["sphinx-autobuild docs --watch src/catscradle_rapids {args:-b html docs/_build/serve}"]
+build = [
+    "sphinx-build {args:-W -b html docs docs/_build}"
+]
+serve = [
+    "sphinx-autobuild docs --watch src/catscradle_rapids {args:-b html docs/_build/serve}"
+]
 
 
 
