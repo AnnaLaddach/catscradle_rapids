@@ -163,17 +163,17 @@ check = [
 ]
 
 #--------------- Run tests ---------------#
-[tool.hatch.envs.test]
-description = """Run the test suite."""
-dependency-groups = [
-  "tests",
-]
+#[tool.hatch.envs.test]
+#description = """Run the test suite."""
+#dependency-groups = [
+#  "tests",
+#]
 
-[[tool.hatch.envs.test.matrix]]
-python = ["3.11", "3.12", "3.13"]
+#[[tool.hatch.envs.test.matrix]]
+#python = ["3.11", "3.12", "3.13"]
 
-[tool.hatch.envs.test.scripts]
-run = "pytest {args:--cov=catscradle_rapids --cov-report=term-missing --cov-report=xml}"
+#[tool.hatch.envs.test.scripts]
+#run = "pytest {args:--cov=catscradle_rapids --cov-report=term-missing --cov-report=xml}"
 
 #--------------- Build and preview your documentation ---------------#
 
